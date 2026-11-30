@@ -8,6 +8,7 @@ import com.fhict.campaignmanager.mapper.DomainEntityMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.fhict.campaignmanager.exception.ResourceNotFoundException;
 
 @Service
 public class UserService implements IUserService
@@ -47,7 +48,11 @@ public class UserService implements IUserService
 
     @Override
     public User getUserById(int id) {
-        return entityMapper.toDomain(userRepository.findById(id).orElse(null));
+        User user = entityMapper.toDomain(userRepository.findById(id).orElse(null));
+        if (user == null) {
+            throw new ResourceNotFoundException("User not found.");
+        }
+        return user;
     }
 
     @Override
@@ -63,13 +68,12 @@ public class UserService implements IUserService
     @Override
     public User updateUser(int id, UpdateUserRequest updateUserRequest) {
         User user = entityMapper.toDomain(userRepository.findById(id).orElse(null));
-        if (user != null)
-        {
-            user.setUsername(updateUserRequest.getUsername());
-            user.setEmail(updateUserRequest.getEmail());
-            return entityMapper.toDomain(userRepository.save(entityMapper.toEntity(user)));
+        if (user == null) {
+            return null;
         }
-        return null;
+        user.setUsername(updateUserRequest.getUsername());
+        user.setEmail(updateUserRequest.getEmail());
+        return entityMapper.toDomain(userRepository.save(entityMapper.toEntity(user)));
     }
 
     @Override

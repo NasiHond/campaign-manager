@@ -15,6 +15,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.fhict.campaignmanager.exception.BadRequestException;
+import com.fhict.campaignmanager.exception.ForbiddenException;
+import com.fhict.campaignmanager.exception.ResourceNotFoundException;
+import com.fhict.campaignmanager.exception.UnauthorizedException;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -59,27 +63,27 @@ public class InviteService implements IInviteService{
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
-            throw new IllegalStateException("Authentication is required to send an invite");
+            throw new UnauthorizedException("Authentication is required to send an invite");
         }
         if (identifier == null || identifier.isBlank()) {
-            throw new IllegalArgumentException("User identifier is required");
+            throw new BadRequestException("User identifier is required");
         }
 
         Campaign campaign = entityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
         if (campaign == null) {
-            throw new IllegalArgumentException("Campaign does not exist");
+            throw new ResourceNotFoundException("Campaign does not exist");
         }
 
         User invitedUser = identifier.contains("@")
                 ? userService.getUserByEmail(identifier)
                 : userService.getUserByUsername(identifier);
         if (invitedUser == null) {
-            throw new IllegalArgumentException("User does not exist");
+            throw new ResourceNotFoundException("User does not exist");
         }
 
         User invitedBy = userService.getUserByUsername(authentication.getName());
         if (!campaignAuthorizationService.isOwner(campaign, invitedBy)) {
-            throw new IllegalArgumentException("Only campaign owners can send invites");
+            throw new ForbiddenException("Only campaign owners can send invites");
         }
 
         CampaignInvite invitation = CampaignInvite.builder()
@@ -119,7 +123,7 @@ public class InviteService implements IInviteService{
     public List<CampaignInvite> getAllInvitesForUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
-            return null;
+            return List.of();
         }
 
         User user = userService.getUserByUsername(authentication.getName());
@@ -158,23 +162,23 @@ public class InviteService implements IInviteService{
     public void acceptInvite(int inviteId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
-            throw new IllegalStateException("Authentication is required to accept an invite");
+            throw new UnauthorizedException("Authentication is required to accept an invite");
         }
 
         CampaignInvitationEntity invitationEntity = inviteRepository.findById(inviteId).orElse(null);
         CampaignInvite invite = entityMapper.toDomain(invitationEntity);
         if (invite == null) {
-            throw new IllegalArgumentException("Invite does not exist");
+            throw new ResourceNotFoundException("Invite not found.");
         }
         expireIfNecessary(invite);
 
         User user = userService.getUserByUsername(authentication.getName());
         if (user == null || invite.getInvitedUser().getId() != user.getId()) {
-            throw new IllegalArgumentException("You are not authorized to accept this invite");
+            throw new ForbiddenException("You are not authorized to accept this invite");
         }
 
         if (invite.getStatus() != InviteStatus.PENDING) {
-            throw new IllegalArgumentException("Invite is not valid for acceptance. Current status: " + invite.getStatus());
+            throw new BadRequestException("Invite is not valid for acceptance. Current status: " + invite.getStatus());
         }
 
         invite.setStatus(InviteStatus.ACCEPTED);
@@ -198,18 +202,18 @@ public class InviteService implements IInviteService{
     public void declineInvite(int inviteId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
-            throw new IllegalStateException("Authentication is required to decline an invite");
+            throw new UnauthorizedException("Authentication is required to decline an invite");
         }
 
         CampaignInvite invite = entityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
         if (invite == null) {
-            throw new IllegalArgumentException("Invite does not exist");
+            throw new ResourceNotFoundException("Invite not found.");
         }
         expireIfNecessary(invite);
 
         User user = userService.getUserByUsername(authentication.getName());
         if (user == null || invite.getInvitedUser().getId() != user.getId()) {
-            throw new IllegalArgumentException("You are not authorized to decline this invite");
+            throw new ForbiddenException("You are not authorized to decline this invite");
         }
 
         invite.setStatus(InviteStatus.DECLINED);
@@ -220,21 +224,21 @@ public class InviteService implements IInviteService{
     public void revokeInvite(int inviteId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
-            throw new IllegalStateException("Authentication is required to revoke an invite");
+            throw new UnauthorizedException("Authentication is required to revoke an invite");
         }
 
         CampaignInvite invite = entityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
         if (invite == null) {
-            throw new IllegalArgumentException("Invite does not exist");
+            throw new ResourceNotFoundException("Invite not found.");
         }
         expireIfNecessary(invite);
 
         User user = userService.getUserByUsername(authentication.getName());
         if (user == null || invite.getInvitedBy().getId() != user.getId()) {
-            throw new IllegalArgumentException("Only the inviter can revoke this invite");
+            throw new ForbiddenException("Only the inviter can revoke this invite");
         }
         if (invite.getStatus() != InviteStatus.PENDING) {
-            throw new IllegalArgumentException("Invite is not valid for revocation. Current status: "
+            throw new BadRequestException("Invite is not valid for revocation. Current status: "
                     + invite.getStatus());
         }
 

@@ -11,6 +11,9 @@ import com.fhict.campaignmanager.service.IInviteService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
+import com.fhict.campaignmanager.exception.ForbiddenException;
 
 @RestController
 @RequestMapping("/api/campaigns")
@@ -29,7 +32,8 @@ public class CampaignController {
     }
 
     @PostMapping
-    public CampaignResponse createCampaign(@RequestBody CreateCampaignRequest createCampaignRequest) {
+    @ResponseStatus(HttpStatus.CREATED)
+    public CampaignResponse createCampaign(@Valid @RequestBody CreateCampaignRequest createCampaignRequest) {
         return campaignMapper.toCampaignResponse(campaignService.createCampaign(createCampaignRequest));
     }
 
@@ -48,7 +52,7 @@ public class CampaignController {
     public List<CampaignResponse> getCampaigns() {
         List<Campaign> campaigns = campaignService.getAllCampaignsFromUser();
         if (campaigns == null) {
-            return null;
+            return List.of();
         }
         return campaigns.stream()
                 .map(campaignMapper::toCampaignResponse)
@@ -68,11 +72,15 @@ public class CampaignController {
 
     @PutMapping("/{id}")
     public CampaignResponse updateCampaign(@PathVariable int id, @RequestBody UpdateCampaignRequest updateCreateCampaignRequest) {
-        return campaignMapper.toCampaignResponse(
-                campaignService.updateCampaign(id, updateCreateCampaignRequest));
+        Campaign campaign = campaignService.updateCampaign(id, updateCreateCampaignRequest);
+        if (campaign == null) {
+            throw new ForbiddenException("Only the owner of the campaign can update it.");
+        }
+        return campaignMapper.toCampaignResponse(campaign);
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCampaign(@PathVariable int id) {
         campaignService.deleteCampaign(id);
     }

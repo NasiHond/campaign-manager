@@ -9,6 +9,7 @@ import com.fhict.campaignmanager.service.INodeService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/nodes")
@@ -36,6 +37,7 @@ public class NodeController {
     }
 
     @PostMapping()
+    @ResponseStatus(HttpStatus.CREATED)
     public StorageNodeResponse createStorageNode(@RequestBody CreateStorageNodeRequest request)
     {
         StorageNode storageNode = nodeService.createStorageNode(request);
@@ -57,6 +59,7 @@ public class NodeController {
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteStorageNode(@PathVariable int id)
     {
         nodeService.deleteStorageNode(id);

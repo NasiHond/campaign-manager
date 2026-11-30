@@ -8,6 +8,7 @@ import com.fhict.campaignmanager.service.IInviteService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/invites")
@@ -22,6 +23,7 @@ public class InviteController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void sendInvite(@RequestBody CreateInviteRequest inviteRequest)
     {
         inviteService.sendInvite(inviteRequest);
@@ -46,7 +48,7 @@ public class InviteController {
 
     private List<InviteResponse> toInviteResponses(List<CampaignInvite> invites) {
         if (invites == null) {
-            return null;
+            return List.of();
         }
         return invites.stream()
                 .map(inviteMapper::toInviteResponse)
@@ -54,16 +56,19 @@ public class InviteController {
     }
 
     @PostMapping("/{id}/accept")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void acceptInvite(@PathVariable int id) {
         inviteService.acceptInvite(id);
     }
 
     @PostMapping("/{id}/decline")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void declineInvite(@PathVariable int id) {
         inviteService.declineInvite(id);
     }
 
     @PostMapping("/{id}/revoke")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeInvite(@PathVariable int id) {
         inviteService.revokeInvite(id);
     }
