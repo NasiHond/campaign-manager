@@ -10,6 +10,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -35,11 +36,32 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(Customizer.withDefaults()))
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint((request, response, exception) ->
+                                writeProblem(response, HttpServletResponse.SC_UNAUTHORIZED,
+                                        "/problems/unauthorized", "Unauthorized",
+                                        "Authentication is required.", request.getRequestURI()))
+                        .accessDeniedHandler((request, response, exception) ->
+                                writeProblem(response, HttpServletResponse.SC_FORBIDDEN,
+                                        "/problems/forbidden", "Forbidden",
+                                        "You do not have permission to perform this action.", request.getRequestURI())))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .build();
+    }
+
+    private void writeProblem(HttpServletResponse response, int status, String type,
+                              String title, String detail, String instance) {
+        response.setStatus(status);
+        response.setContentType("application/problem+json");
+        try {
+            response.getWriter().write("""
+                    {"type":"%s","title":"%s","status":%d,"detail":"%s","instance":"%s"}
+                    """.formatted(type, title, status, detail.replace("\"", "\\\""), instance));
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("Could not write authentication problem response", exception);
+        }
     }
 
     @Bean

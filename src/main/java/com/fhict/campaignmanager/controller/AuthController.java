@@ -10,6 +10,8 @@ import com.fhict.campaignmanager.mapper.UserMapper;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
+import com.fhict.campaignmanager.exception.UnauthorizedException;
 
 @RestController
 public class AuthController {
@@ -24,11 +26,11 @@ public class AuthController {
     }
 
     @PostMapping("/api/auth/login")
-    public LoginResponse login(@RequestBody LoginRequest loginRequest)
+    public LoginResponse login(@Valid @RequestBody LoginRequest loginRequest)
     {
         String token = authService.login(loginRequest);
         if (token == null) {
-            return null;
+            throw new UnauthorizedException("Invalid username, email, or password.");
         }
         User user = loginRequest.getIdentifier().contains("@")
                 ? userService.getUserByEmail(loginRequest.getIdentifier())
@@ -42,7 +44,7 @@ public class AuthController {
     }
 
     @PostMapping("/api/auth/register")
-    public LoginResponse register(@RequestBody CreateUserRequest createUserRequest)
+    public LoginResponse register(@Valid @RequestBody CreateUserRequest createUserRequest)
     {
         User createdUser = userService.createUser(createUserRequest);
         if (createdUser == null) {

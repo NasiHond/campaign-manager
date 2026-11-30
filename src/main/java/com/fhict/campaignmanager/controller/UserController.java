@@ -10,6 +10,9 @@ import com.fhict.campaignmanager.mapper.UserMapper;
 import com.fhict.campaignmanager.service.UserService;
 import com.fhict.campaignmanager.service.IAuthService;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
+import com.fhict.campaignmanager.exception.ResourceNotFoundException;
+import org.springframework.http.HttpStatus;
 
 
 @RestController
@@ -28,7 +31,8 @@ public class UserController {
     }
 
     @PostMapping
-    public LoginResponse createUser(@RequestBody CreateUserRequest createUserRequest)
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoginResponse createUser(@Valid @RequestBody CreateUserRequest createUserRequest)
     {
         User createdUser = userService.createUser(createUserRequest);
         String token = authService.createToken(createdUser);
@@ -43,7 +47,11 @@ public class UserController {
     @GetMapping("/{id}")
     public UserResponse getUser(@PathVariable int id)
     {
-        return userMapper.toUserResponse(userService.getUser(id));
+        User user = userService.getUser(id);
+        if (user == null) {
+            throw new ResourceNotFoundException("User not found.");
+        }
+        return userMapper.toUserResponse(user);
     }
 
     @PutMapping("/{id}")
@@ -53,6 +61,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteUser(@PathVariable int id)
     {
         userService.deleteUser(id);

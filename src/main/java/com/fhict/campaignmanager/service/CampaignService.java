@@ -13,6 +13,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.fhict.campaignmanager.exception.ForbiddenException;
+import com.fhict.campaignmanager.exception.ResourceNotFoundException;
 
 import java.util.List;
 import java.util.HashMap;
@@ -66,8 +68,11 @@ public class CampaignService implements ICampaignService
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
             return null;
         }
-
-        return entityMapper.toDomain(campaignRepository.findById(id).orElse(null));
+        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(id).orElse(null));
+        if (campaign == null) {
+            throw new ResourceNotFoundException("Campaign not found.");
+        }
+        return campaign;
     }
 
     @Override
@@ -90,15 +95,18 @@ public class CampaignService implements ICampaignService
 
         User user = userService.getUserByUsername(authentication.getName());
         Campaign campaign = entityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
+        if (campaign == null) {
+            throw new ResourceNotFoundException("Campaign not found.");
+        }
         if (campaignAuthorizationService.isOwner(campaign, user)) {
             User participant = userService.getUserById(userId);
             if (participant != null && campaign.getParticipants().containsKey(participant)) {
                 campaign.getParticipants().put(participant, Role.valueOf(role));
                 return entityMapper.toDomain(campaignRepository.save(entityMapper.toEntity(campaign)));
             }
-            throw new IllegalArgumentException("User is not a participant of the campaign.");
+            throw new ResourceNotFoundException("User is not a participant of the campaign.");
         }
-        throw new IllegalArgumentException("Only the owner of the campaign can update participant roles.");
+        throw new ForbiddenException("Only the owner of the campaign can update participant roles.");
     }
 
     @Override
@@ -110,6 +118,9 @@ public class CampaignService implements ICampaignService
 
         User user = userService.getUserByUsername(authentication.getName());
         Campaign campaign = entityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
+        if (campaign == null) {
+            throw new ResourceNotFoundException("Campaign not found.");
+        }
         if (campaignAuthorizationService.isOwner(campaign, user)) {
             User participant = userService.getUserById(userId);
             if (participant != null && campaign.getParticipants().containsKey(participant)) {
@@ -117,9 +128,9 @@ public class CampaignService implements ICampaignService
                 campaignRepository.save(entityMapper.toEntity(campaign));
                 return;
             }
-            throw new IllegalArgumentException("User is not a participant of the campaign.");
+            throw new ResourceNotFoundException("User is not a participant of the campaign.");
         }
-        throw new IllegalArgumentException("Only the owner of the campaign can remove participants.");
+        throw new ForbiddenException("Only the owner of the campaign can remove participants.");
     }
 
     @Override
@@ -131,6 +142,9 @@ public class CampaignService implements ICampaignService
 
         User user = userService.getUserByUsername(authentication.getName());
         Campaign campaign = entityMapper.toDomain(campaignRepository.findById(id).orElse(null));
+        if (campaign == null) {
+            throw new ResourceNotFoundException("Campaign not found.");
+        }
         if (campaignAuthorizationService.isOwner(campaign, user)) {
             campaign.setName(updateRequest.getName());
             campaign.setDescription(updateRequest.getDescription());
@@ -148,10 +162,13 @@ public class CampaignService implements ICampaignService
 
         User user = userService.getUserByUsername(authentication.getName());
         Campaign campaign = entityMapper.toDomain(campaignRepository.findById(id).orElse(null));
+        if (campaign == null) {
+            throw new ResourceNotFoundException("Campaign not found.");
+        }
         if (campaignAuthorizationService.isOwner(campaign, user)) {
             campaignRepository.deleteById(campaign.getId());
         } else {
-            throw new IllegalArgumentException("Only the owner of the campaign can delete it.");
+            throw new ForbiddenException("Only the owner of the campaign can delete it.");
         }
     }
 }
