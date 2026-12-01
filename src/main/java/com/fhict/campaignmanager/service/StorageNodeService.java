@@ -41,13 +41,13 @@ public class StorageNodeService implements INodeService{
     public List<StorageNode> getStorageNodesForCampaign(int i) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
-            return null;
+            return List.of();
         }
         User user = userService.getUserByUsername(authentication.getName());
         Campaign campaign = campaignService.getCampaign(i);
         //check if user is participant of campaign
         if (campaign.getParticipants().keySet().stream().noneMatch(participant -> participant.getId() == user.getId())) {
-            return null;
+            return List.of();
         }
         return storageNodeRepository.findAllByCampaignId(i).stream()
                 .map(entityMapper::toDomain)
@@ -134,15 +134,46 @@ public class StorageNodeService implements INodeService{
             return null;
         }
 
-        List<StorageNodeEntity> children = new ArrayList<>(storageNodeRepository.findByParentNode_Id(
-                getStorageNode(request.getId()).getParentNode().getId()));
+        StorageNodeEntity newParentNode = null;
+        if (request.getParentNodeId() != null) {
+            newParentNode = storageNodeRepository.findById(request.getParentNodeId()).orElse(null);
+            if (!isValidParentNode(newParentNode, entity)) {
+                return null;
+            }
+        }
+
+        List<StorageNodeEntity> children = new ArrayList<>(newParentNode == null
+                ? storageNodeRepository.findByParentNodeIsNull().stream()
+                    .filter(child -> child.getCampaign() != null
+                            && child.getCampaign().getId() == entity.getCampaign().getId())
+                    .toList()
+                : storageNodeRepository.findByParentNode_Id(newParentNode.getId()));
         children.sort(Comparator.comparingDouble(child -> Double.parseDouble(child.getSortOrder())));
 
         children.removeIf(child -> child.getId() == entity.getId());
         if (!setSortOrder(entity, children, request.getSortOrder())) {
             return null;
         }
+        entity.setParentNode(newParentNode);
         return entityMapper.toDomain(storageNodeRepository.save(entity));
+    }
+
+    private boolean isValidParentNode(StorageNodeEntity parentNode, StorageNodeEntity entity) {
+        if (parentNode == null
+                || !parentNode.isFolder()
+                || parentNode.getCampaign() == null
+                || parentNode.getCampaign().getId() != entity.getCampaign().getId()) {
+            return false;
+        }
+
+        StorageNodeEntity ancestor = parentNode;
+        while (ancestor != null) {
+            if (ancestor.getId() == entity.getId()) {
+                return false;
+            }
+            ancestor = ancestor.getParentNode();
+        }
+        return true;
     }
 
     private boolean setSortOrder(StorageNodeEntity entity, List<StorageNodeEntity> children,
@@ -161,7 +192,7 @@ public class StorageNodeService implements INodeService{
             return false;
         }
         if (targetIndex == 0) {
-            double firstChildSortOrder = Double.parseDouble(children.get(0).getSortOrder());
+            double firstChildSortOrder = Double.parseDouble(children.getFirst().getSortOrder());
             entity.setSortOrder(formatSortOrder(firstChildSortOrder / 2));
             return true;
         }
