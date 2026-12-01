@@ -8,4 +8,5 @@ import java.util.List;
 public interface StorageNodeRepository extends JpaRepository<StorageNodeEntity, Integer> {
     List<StorageNodeEntity> findAllByCampaignId(int i);
     List<StorageNodeEntity> findByParentNode_Id(int i);
+    List<StorageNodeEntity> findByParentNodeIsNull();
 }

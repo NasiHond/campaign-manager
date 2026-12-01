@@ -77,7 +77,7 @@ class StorageNodeServiceTest {
         verify(storageNodeRepository).findAllByCampaignId(10);
     }
 
-    @Test void getStorageNodesForCampaign_whileUserNotParticipant_returnsNull()
+    @Test void getStorageNodesForCampaign_whileUserNotParticipant_returnsEmptyList()
     {
         setAuthenticatedUser("testuser");
 
@@ -90,12 +90,13 @@ class StorageNodeServiceTest {
 
         List<StorageNode> result = storageNodeService.getStorageNodesForCampaign(10);
 
-        assertNull(result);
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
         verify(storageNodeRepository, never()).findAllByCampaignId(anyInt());
     }
 
     @Test
-    void getStorageNodes_withDifferentParticipant_returnsNull() {
+    void getStorageNodes_withDifferentParticipant_returnsEmptyList() {
         setAuthenticatedUser("testuser");
 
         User user = User.builder().id(1).username("testuser").build();
@@ -110,23 +111,29 @@ class StorageNodeServiceTest {
         when(userService.getUserByUsername("testuser")).thenReturn(user);
         when(campaignService.getCampaign(10)).thenReturn(campaign);
 
-        assertNull(storageNodeService.getStorageNodesForCampaign(10));
+        List<StorageNode> result = storageNodeService.getStorageNodesForCampaign(10);
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
 
         verify(storageNodeRepository, never()).findAllByCampaignId(anyInt());
     }
 
-    @Test void getStorageNodes_withoutAuthentication_returnsNull()
+    @Test void getStorageNodes_withoutAuthentication_returnsEmptyList()
     {
         List<StorageNode> result = storageNodeService.getStorageNodesForCampaign(10);
-        assertNull(result);
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
     }
 
     @Test
-    void getStorageNodes_withInvalidAuthentication_returnsNull() {
+    void getStorageNodes_withInvalidAuthentication_returnsEmptyList() {
         setAuthenticatedUser("testuser");
         when(authService.isAuthenticationValid(any())).thenReturn(false);
 
-        assertNull(storageNodeService.getStorageNodesForCampaign(10));
+        List<StorageNode> result = storageNodeService.getStorageNodesForCampaign(10);
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
 
         verifyNoInteractions(userService, campaignService, storageNodeRepository);
     }
@@ -141,6 +148,7 @@ class StorageNodeServiceTest {
         UpdateStorageNodeRequest request = new UpdateStorageNodeRequest();
         request.setId(101);
         request.setSortOrder(0);
+        request.setParentNodeId(20);
 
         StorageNodeEntity parentNode = new StorageNodeEntity();
         parentNode.setId(20);
@@ -170,6 +178,7 @@ class StorageNodeServiceTest {
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(userService.getUserByUsername("testuser")).thenReturn(user);
         when(storageNodeRepository.findById(101)).thenReturn(java.util.Optional.of(child2));
+        when(storageNodeRepository.findById(20)).thenReturn(java.util.Optional.of(parentNode));
         when(storageNodeRepository.findByParentNode_Id(20)).thenReturn(List.of(child1, child2, child3));
         when(entityMapper.toDomain(campaignEntity)).thenReturn(campaign);
         when(entityMapper.toDomain(any(StorageNodeEntity.class))).thenReturn(
@@ -187,6 +196,101 @@ class StorageNodeServiceTest {
         assertEquals("0.05", child2.getSortOrder());
         assertEquals("0.1", child1.getSortOrder());
         assertEquals("0.3", child3.getSortOrder());
+    }
+
+    @Test void changeSortOrder_forRootNode_setsCorrectSortOrder()
+    {
+        setAuthenticatedUser("testuser");
+
+        User user = User.builder().id(1).username("testuser").build();
+        Campaign campaign = Campaign.builder().id(10).participants(java.util.Map.of(user, Role.OWNER)).build();
+        CampaignEntity campaignEntity = new CampaignEntity();
+        campaignEntity.setId(10);
+
+        UpdateStorageNodeRequest request = new UpdateStorageNodeRequest();
+        request.setId(101);
+        request.setSortOrder(0);
+
+        StorageNodeEntity firstRoot = new StorageNodeEntity();
+        firstRoot.setId(100);
+        firstRoot.setCampaign(campaignEntity);
+        firstRoot.setSortOrder("0.1");
+
+        StorageNodeEntity movingRoot = new StorageNodeEntity();
+        movingRoot.setId(101);
+        movingRoot.setCampaign(campaignEntity);
+        movingRoot.setSortOrder("0.2");
+
+        StorageNodeEntity lastRoot = new StorageNodeEntity();
+        lastRoot.setId(102);
+        lastRoot.setCampaign(campaignEntity);
+        lastRoot.setSortOrder("0.3");
+
+        when(authService.isAuthenticationValid(any())).thenReturn(true);
+        when(userService.getUserByUsername("testuser")).thenReturn(user);
+        when(storageNodeRepository.findById(101)).thenReturn(java.util.Optional.of(movingRoot));
+        when(storageNodeRepository.findByParentNodeIsNull())
+                .thenReturn(List.of(firstRoot, movingRoot, lastRoot));
+        when(entityMapper.toDomain(campaignEntity)).thenReturn(campaign);
+        when(entityMapper.toDomain(movingRoot)).thenReturn(StorageNode.builder().id(101).build());
+        when(storageNodeRepository.save(any(StorageNodeEntity.class))).thenAnswer(invocation ->
+                invocation.getArgument(0));
+
+        storageNodeService.changeSortOrder(request);
+
+        assertEquals("0.05", movingRoot.getSortOrder());
+        verify(storageNodeRepository).findByParentNodeIsNull();
+    }
+
+    @Test void changeSortOrder_movesNodeToAnotherFolder()
+    {
+        setAuthenticatedUser("testuser");
+
+        User user = User.builder().id(1).username("testuser").build();
+        Campaign campaign = Campaign.builder().id(10).participants(java.util.Map.of(user, Role.OWNER)).build();
+        CampaignEntity campaignEntity = new CampaignEntity();
+        campaignEntity.setId(10);
+
+        StorageNodeEntity sourceParent = new StorageNodeEntity();
+        sourceParent.setId(20);
+        sourceParent.setFolder(true);
+        sourceParent.setCampaign(campaignEntity);
+        StorageNodeEntity destinationParent = new StorageNodeEntity();
+        destinationParent.setId(30);
+        destinationParent.setFolder(true);
+        destinationParent.setCampaign(campaignEntity);
+
+        StorageNodeEntity movingNode = new StorageNodeEntity();
+        movingNode.setId(101);
+        movingNode.setParentNode(sourceParent);
+        movingNode.setCampaign(campaignEntity);
+        movingNode.setSortOrder("0.2");
+
+        StorageNodeEntity destinationChild = new StorageNodeEntity();
+        destinationChild.setId(200);
+        destinationChild.setParentNode(destinationParent);
+        destinationChild.setCampaign(campaignEntity);
+        destinationChild.setSortOrder("0.1");
+
+        UpdateStorageNodeRequest request = new UpdateStorageNodeRequest();
+        request.setId(101);
+        request.setParentNodeId(30);
+        request.setSortOrder(0);
+
+        when(authService.isAuthenticationValid(any())).thenReturn(true);
+        when(userService.getUserByUsername("testuser")).thenReturn(user);
+        when(storageNodeRepository.findById(101)).thenReturn(java.util.Optional.of(movingNode));
+        when(storageNodeRepository.findById(30)).thenReturn(java.util.Optional.of(destinationParent));
+        when(storageNodeRepository.findByParentNode_Id(30)).thenReturn(List.of(destinationChild));
+        when(entityMapper.toDomain(campaignEntity)).thenReturn(campaign);
+        when(entityMapper.toDomain(movingNode)).thenReturn(StorageNode.builder().id(101).build());
+        when(storageNodeRepository.save(any(StorageNodeEntity.class))).thenAnswer(invocation ->
+                invocation.getArgument(0));
+
+        storageNodeService.changeSortOrder(request);
+
+        assertEquals(destinationParent, movingNode.getParentNode());
+        assertEquals("0.05", movingNode.getSortOrder());
     }
 
     @Test void changeSortOrder_whileUserNotParticipant_returnsNull()

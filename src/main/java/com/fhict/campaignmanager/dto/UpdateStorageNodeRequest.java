@@ -11,4 +11,5 @@ public class UpdateStorageNodeRequest {
     private int id;
     private String name;
     private int sortOrder;
+    private Integer parentNodeId;
 }
