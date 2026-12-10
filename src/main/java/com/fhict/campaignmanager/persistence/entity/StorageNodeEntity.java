@@ -1,16 +1,13 @@
 package com.fhict.campaignmanager.persistence.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 @Entity
 @Table(name = "storage_nodes",
         uniqueConstraints = @UniqueConstraint(name = "uk_storage_node_campaign",
                 columnNames = {"campaign_id", "id"}))
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class StorageNodeEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;

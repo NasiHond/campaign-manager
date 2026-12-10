@@ -14,11 +14,9 @@ import org.springframework.http.HttpStatus;
 @RestController
 @RequestMapping("/api/nodes")
 public class NodeController {
-    private final NodeMapper nodeMapper;
     private final INodeService nodeService;
 
-    public NodeController(NodeMapper nodeMapper, INodeService nodeService) {
-        this.nodeMapper = nodeMapper;
+    public NodeController(INodeService nodeService) {
         this.nodeService = nodeService;
     }
 
@@ -26,14 +24,14 @@ public class NodeController {
     public List<StorageNodeResponse> getStorageNodesFromCampaign(@PathVariable int id)
     {
         List<StorageNode> storageNodes = nodeService.getStorageNodesForCampaign(id);
-        return nodeMapper.toStorageNodeResponse(storageNodes);
+        return NodeMapper.toResponse(storageNodes);
     }
 
     @GetMapping("/{id}")
     public StorageNodeResponse getStorageNode(@PathVariable int id)
     {
         StorageNode storageNode = nodeService.getStorageNode(id);
-        return nodeMapper.toStorageNodeResponse(storageNode);
+        return NodeMapper.toResponse(storageNode);
     }
 
     @PostMapping()
@@ -41,21 +39,21 @@ public class NodeController {
     public StorageNodeResponse createStorageNode(@RequestBody CreateStorageNodeRequest request)
     {
         StorageNode storageNode = nodeService.createStorageNode(request);
-        return nodeMapper.toStorageNodeResponse(storageNode);
+        return NodeMapper.toResponse(storageNode);
     }
 
     @PutMapping()
     public StorageNodeResponse updateStorageNode(@RequestBody UpdateStorageNodeRequest request)
     {
         StorageNode updatedStorageNode = nodeService.updateStorageNode(request);
-        return nodeMapper.toStorageNodeResponse(updatedStorageNode);
+        return NodeMapper.toResponse(updatedStorageNode);
     }
 
     @PutMapping("/sort-order")
     public StorageNodeResponse updateStorageNodeSortOrder(@RequestBody UpdateStorageNodeRequest request)
     {
         StorageNode updatedStorageNode = nodeService.changeSortOrder(request);
-        return nodeMapper.toStorageNodeResponse(updatedStorageNode);
+        return NodeMapper.toResponse(updatedStorageNode);
     }
 
     @DeleteMapping("/{id}")

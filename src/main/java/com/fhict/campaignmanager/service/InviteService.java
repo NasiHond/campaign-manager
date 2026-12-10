@@ -34,28 +34,24 @@ public class InviteService implements IInviteService{
     private final IAuthService authService;
     private final IUserService userService;
     private final CampaignAuthorizationService campaignAuthorizationService;
-    private final DomainEntityMapper entityMapper;
 
     @Autowired
     public InviteService(InviteRepository inviteRepository, CampaignRepository campaignRepository,
                          IAuthService authService, IUserService userService,
-                         CampaignAuthorizationService campaignAuthorizationService,
-                         DomainEntityMapper entityMapper) {
+                         CampaignAuthorizationService campaignAuthorizationService) {
         this.inviteRepository = inviteRepository;
         this.campaignRepository = campaignRepository;
         this.authService = authService;
         this.userService = userService;
         this.campaignAuthorizationService = campaignAuthorizationService;
-        this.entityMapper = entityMapper;
     }
 
     public InviteService(InviteRepository inviteRepository, CampaignRepository campaignRepository,
                          IAuthService authService, IUserService userService) {
         this(inviteRepository, campaignRepository, authService, userService,
-                new CampaignAuthorizationService(), new DomainEntityMapper());
+                new CampaignAuthorizationService());
     }
 
-    @Override
     public void sendInvite(CreateInviteRequest inviteRequest) {
         int campaignId = inviteRequest.getCampaignId();
         String identifier = inviteRequest.getIdentifier();
@@ -68,8 +64,7 @@ public class InviteService implements IInviteService{
         if (identifier == null || identifier.isBlank()) {
             throw new BadRequestException("User identifier is required");
         }
-
-        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
+        Campaign campaign = DomainEntityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
         if (campaign == null) {
             throw new ResourceNotFoundException("Campaign does not exist");
         }
@@ -95,17 +90,16 @@ public class InviteService implements IInviteService{
                 .expiresAt(Instant.now().plus(INVITE_EXPIRATION))
                 .build();
 
-        inviteRepository.save(entityMapper.toEntity(invitation));
+        inviteRepository.save(DomainEntityMapper.toEntity(invitation));
     }
 
-    @Override
     public CampaignInvite getInvite(int inviteId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
             return null;
         }
 
-        CampaignInvite invite = entityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
+        CampaignInvite invite = DomainEntityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
         if (invite == null) {
             return null;
         }
@@ -119,7 +113,6 @@ public class InviteService implements IInviteService{
         return invite;
     }
 
-    @Override
     public List<CampaignInvite> getAllInvitesForUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -128,7 +121,7 @@ public class InviteService implements IInviteService{
 
         User user = userService.getUserByUsername(authentication.getName());
         List<CampaignInvite> invitations = inviteRepository.findAllByInvitedUser_Id(user.getId()).stream()
-                .map(entityMapper::toDomain).toList();
+                .map(DomainEntityMapper::toDomain).toList();
         return invitations.stream()
                 .map(invite -> {
                     expireIfNecessary(invite);
@@ -137,20 +130,19 @@ public class InviteService implements IInviteService{
                 .toList();
     }
 
-    @Override
     public List<CampaignInvite> getAllInvitesForCampaign(int campaignId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
             return List.of();
         }
 
-        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
+        Campaign campaign = DomainEntityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
         User user = userService.getUserByUsername(authentication.getName());
         if (!campaignAuthorizationService.isOwner(campaign, user)) {
             return List.of();
         }
 
-        return inviteRepository.findAllByCampaign_Id(campaignId).stream().map(entityMapper::toDomain)
+        return inviteRepository.findAllByCampaign_Id(campaignId).stream().map(DomainEntityMapper::toDomain)
                 .map(invite -> {
                     expireIfNecessary(invite);
                     return invite;
@@ -158,7 +150,6 @@ public class InviteService implements IInviteService{
                 .toList();
     }
 
-    @Override
     public void acceptInvite(int inviteId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -166,7 +157,7 @@ public class InviteService implements IInviteService{
         }
 
         CampaignInvitationEntity invitationEntity = inviteRepository.findById(inviteId).orElse(null);
-        CampaignInvite invite = entityMapper.toDomain(invitationEntity);
+        CampaignInvite invite = DomainEntityMapper.toDomain(invitationEntity);
         if (invite == null) {
             throw new ResourceNotFoundException("Invite not found.");
         }
@@ -198,14 +189,13 @@ public class InviteService implements IInviteService{
         }
     }
 
-    @Override
     public void declineInvite(int inviteId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
             throw new UnauthorizedException("Authentication is required to decline an invite");
         }
 
-        CampaignInvite invite = entityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
+        CampaignInvite invite = DomainEntityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
         if (invite == null) {
             throw new ResourceNotFoundException("Invite not found.");
         }
@@ -217,17 +207,16 @@ public class InviteService implements IInviteService{
         }
 
         invite.setStatus(InviteStatus.DECLINED);
-        inviteRepository.save(entityMapper.toEntity(invite));
+        inviteRepository.save(DomainEntityMapper.toEntity(invite));
     }
 
-    @Override
     public void revokeInvite(int inviteId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
             throw new UnauthorizedException("Authentication is required to revoke an invite");
         }
 
-        CampaignInvite invite = entityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
+        CampaignInvite invite = DomainEntityMapper.toDomain(inviteRepository.findById(inviteId).orElse(null));
         if (invite == null) {
             throw new ResourceNotFoundException("Invite not found.");
         }
@@ -243,7 +232,7 @@ public class InviteService implements IInviteService{
         }
 
         invite.setStatus(InviteStatus.REVOKED);
-        inviteRepository.save(entityMapper.toEntity(invite));
+        inviteRepository.save(DomainEntityMapper.toEntity(invite));
     }
 
     private void expireIfNecessary(CampaignInvite invite) {
@@ -251,7 +240,7 @@ public class InviteService implements IInviteService{
                 && invite.getExpiresAt() != null
                 && !Instant.now().isBefore(invite.getExpiresAt())) {
             invite.setStatus(InviteStatus.EXPIRED);
-            inviteRepository.save(entityMapper.toEntity(invite));
+            inviteRepository.save(DomainEntityMapper.toEntity(invite));
         }
     }
 }

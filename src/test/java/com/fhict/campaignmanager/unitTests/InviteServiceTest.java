@@ -48,7 +48,6 @@ class InviteServiceTest {
     @Mock private CampaignRepository campaignRepository;
     @Mock private IAuthService authService;
     @Mock private IUserService userService;
-    private final DomainEntityMapper entityMapper = new DomainEntityMapper();
 
     private InviteService inviteService;
     private User owner;
@@ -89,7 +88,7 @@ class InviteServiceTest {
 
         ArgumentCaptor<CampaignInvitationEntity> captor = ArgumentCaptor.forClass(CampaignInvitationEntity.class);
         verify(inviteRepository).save(captor.capture());
-        CampaignInvite saved = entityMapper.toDomain(captor.getValue());
+        CampaignInvite saved = DomainEntityMapper.toDomain(captor.getValue());
         assertEquals(campaign, saved.getCampaign());
         assertEquals(owner, saved.getInvitedBy());
         assertEquals(invitedUser, saved.getInvitedUser());
@@ -120,8 +119,9 @@ class InviteServiceTest {
 
     @Test
     void sendInvite_rejectsUnauthenticatedRequests() {
+        CreateInviteRequest request = CreateInviteRequest.builder().build();
         IllegalStateException exception = assertThrows(IllegalStateException.class,
-                () -> inviteService.sendInvite(CreateInviteRequest.builder().build()));
+                () -> inviteService.sendInvite(request));
 
         assertEquals("Authentication is required to send an invite", exception.getMessage());
         verifyNoInteractions(campaignRepository, inviteRepository, userService);
@@ -135,9 +135,9 @@ class InviteServiceTest {
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
 
+        CreateInviteRequest request = CreateInviteRequest.builder().campaignId(10).identifier("invitee").role("EDITOR").build();
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> inviteService.sendInvite(CreateInviteRequest.builder()
-                        .campaignId(10).identifier("invitee").role("EDITOR").build()));
+                () -> inviteService.sendInvite(request));
 
         assertEquals("Only campaign owners can send invites", exception.getMessage());
         verify(inviteRepository, never()).save(any());
@@ -149,23 +149,23 @@ class InviteServiceTest {
         when(authService.isAuthenticationValid(any())).thenReturn(true);
 
         when(campaignRepository.findById(99)).thenReturn(Optional.empty());
+        CreateInviteRequest request = CreateInviteRequest.builder().campaignId(99).identifier("invitee").role("EDITOR").build();
         IllegalArgumentException missingCampaign = assertThrows(IllegalArgumentException.class,
-                () -> inviteService.sendInvite(CreateInviteRequest.builder()
-                        .campaignId(99).identifier("invitee").role("EDITOR").build()));
+                () -> inviteService.sendInvite(request));
         assertEquals("Campaign does not exist", missingCampaign.getMessage());
 
         when(campaignRepository.findById(10)).thenReturn(Optional.of(entity(campaign)));
         when(userService.getUserByUsername("invitee")).thenReturn(null);
+        CreateInviteRequest request2 = CreateInviteRequest.builder().campaignId(10).identifier("invitee").role("EDITOR").build();
         IllegalArgumentException missingUser = assertThrows(IllegalArgumentException.class,
-                () -> inviteService.sendInvite(CreateInviteRequest.builder()
-                        .campaignId(10).identifier("invitee").role("EDITOR").build()));
+                () -> inviteService.sendInvite(request2));
         assertEquals("User does not exist", missingUser.getMessage());
     }
 
     @Test
     void getInvite_forInvitedUser_returnsDomainInvite() {
         authenticateAs("invitee");
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite invitation = invitation(Instant.now().plusSeconds(60));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(inviteRepository.findById(5)).thenReturn(Optional.of(entity(invitation)));
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
@@ -180,7 +180,7 @@ class InviteServiceTest {
         when(inviteRepository.findById(99)).thenReturn(Optional.empty());
         assertNull(inviteService.getInvite(99));
 
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite invitation = invitation(Instant.now().plusSeconds(60));
         when(inviteRepository.findById(5)).thenReturn(Optional.of(entity(invitation)));
         when(userService.getUserByUsername("invitee")).thenReturn(
                 User.builder().id(3).username("other").build());
@@ -190,8 +190,8 @@ class InviteServiceTest {
     @Test
     void getAllInvitesForUser_expiresPendingInvitesAndReturnsDomainInvites() {
         authenticateAs("invitee");
-        CampaignInvite expired = invitation(InviteStatus.PENDING, Instant.now().minusSeconds(1));
-        CampaignInvite active = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite expired = invitation(Instant.now().minusSeconds(1));
+        CampaignInvite active = invitation(Instant.now().plusSeconds(60));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
         when(inviteRepository.findAllByInvitedUser_Id(2)).thenReturn(List.of(entity(expired), entity(active)));
@@ -204,13 +204,13 @@ class InviteServiceTest {
         assertEquals(InviteStatus.PENDING, result.get(1).getStatus());
         ArgumentCaptor<CampaignInvitationEntity> saved = ArgumentCaptor.forClass(CampaignInvitationEntity.class);
         verify(inviteRepository).save(saved.capture());
-        assertEquals(InviteStatus.EXPIRED, new DomainEntityMapper().toDomain(saved.getValue()).getStatus());
+        assertEquals(InviteStatus.EXPIRED, DomainEntityMapper.toDomain(saved.getValue()).getStatus());
     }
 
     @Test
     void getAllInvitesForCampaign_returnsDomainInvitesOnlyForOwner() {
         authenticateAs("owner");
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite invitation = invitation(Instant.now().plusSeconds(60));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(campaignRepository.findById(10)).thenReturn(Optional.of(entity(campaign)));
         when(userService.getUserByUsername("owner")).thenReturn(owner);
@@ -227,7 +227,7 @@ class InviteServiceTest {
     @Test
     void acceptInvite_updatesStatusAndAddsUserToCampaign() {
         authenticateAs("invitee");
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite invitation = invitation(Instant.now().plusSeconds(60));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(inviteRepository.findById(5)).thenReturn(Optional.of(entity(invitation)));
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
@@ -240,13 +240,13 @@ class InviteServiceTest {
         ArgumentCaptor<CampaignEntity> savedCampaign = ArgumentCaptor.forClass(CampaignEntity.class);
         verify(campaignRepository).save(savedCampaign.capture());
         assertEquals(Role.AUTHOR,
-                new DomainEntityMapper().toDomain(savedCampaign.getValue()).getParticipants().get(invitedUser));
+                DomainEntityMapper.toDomain(savedCampaign.getValue()).getParticipants().get(invitedUser));
     }
 
     @Test
     void acceptInvite_rejectsExpiredOrAlreadyHandledInvite() {
         authenticateAs("invitee");
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().minusSeconds(1));
+        CampaignInvite invitation = invitation(Instant.now().minusSeconds(1));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(inviteRepository.findById(5)).thenReturn(Optional.of(entity(invitation)));
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
@@ -261,7 +261,7 @@ class InviteServiceTest {
     @Test
     void declineInvite_marksInviteAsDeclined() {
         authenticateAs("invitee");
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite invitation = invitation(Instant.now().plusSeconds(60));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(inviteRepository.findById(5)).thenReturn(Optional.of(entity(invitation)));
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
@@ -276,7 +276,7 @@ class InviteServiceTest {
     @Test
     void revokeInvite_marksPendingInviteAsRevoked() {
         authenticateAs("owner");
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite invitation = invitation(Instant.now().plusSeconds(60));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(inviteRepository.findById(5)).thenReturn(Optional.of(entity(invitation)));
         when(userService.getUserByUsername("owner")).thenReturn(owner);
@@ -291,7 +291,7 @@ class InviteServiceTest {
     @Test
     void revokeInvite_rejectsNonInviterAndNonPendingInvite() {
         authenticateAs("invitee");
-        CampaignInvite invitation = invitation(InviteStatus.PENDING, Instant.now().plusSeconds(60));
+        CampaignInvite invitation = invitation(Instant.now().plusSeconds(60));
         when(authService.isAuthenticationValid(any())).thenReturn(true);
         when(inviteRepository.findById(5)).thenReturn(Optional.of(entity(invitation)));
         when(userService.getUserByUsername("invitee")).thenReturn(invitedUser);
@@ -309,18 +309,18 @@ class InviteServiceTest {
         assertEquals("Invite is not valid for revocation. Current status: ACCEPTED", handled.getMessage());
     }
 
-    private CampaignEntity entity(Campaign campaign) { return new DomainEntityMapper().toEntity(campaign); }
+    private CampaignEntity entity(Campaign campaign) { return DomainEntityMapper.toEntity(campaign); }
 
-    private CampaignInvitationEntity entity(CampaignInvite invitation) { return new DomainEntityMapper().toEntity(invitation); }
+    private CampaignInvitationEntity entity(CampaignInvite invitation) { return DomainEntityMapper.toEntity(invitation); }
 
-    private CampaignInvite invitation(InviteStatus status, Instant expiresAt) {
+    private CampaignInvite invitation(Instant expiresAt) {
         return CampaignInvite.builder()
                 .id(5)
                 .campaign(campaign)
                 .invitedBy(owner)
                 .invitedUser(invitedUser)
                 .role(Role.AUTHOR)
-                .status(status)
+                .status(InviteStatus.PENDING)
                 .expiresAt(expiresAt)
                 .build();
     }

@@ -6,13 +6,11 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class CampaignMapper {
-    private final UserMapper userMapper;
-
-    public CampaignMapper(UserMapper userMapper) {
-        this.userMapper = userMapper;
+    private CampaignMapper() {
+        /* This utility class should not be instantiated */
     }
 
-    public CampaignResponse toCampaignResponse(Campaign campaign) {
+    public static CampaignResponse toCampaignResponse(Campaign campaign) {
         if (campaign == null) {
             return null;
         }
@@ -21,7 +19,7 @@ public class CampaignMapper {
                 .id(campaign.getId())
                 .name(campaign.getName())
                 .description(campaign.getDescription())
-                .participants(userMapper.toUserResponse(campaign.getParticipants()))
+                .participants(UserMapper.toUserResponse(campaign.getParticipants()))
                 .ownerId(campaign.getParticipants() == null
                         ? null
                         : campaign.getParticipants().entrySet().stream()

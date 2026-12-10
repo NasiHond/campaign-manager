@@ -19,30 +19,26 @@ import com.fhict.campaignmanager.exception.ForbiddenException;
 @RequestMapping("/api/campaigns")
 public class CampaignController {
     private final ICampaignService campaignService;
-    private final CampaignMapper campaignMapper;
     private final IInviteService inviteService;
-    private final InviteMapper inviteMapper;
 
-    public CampaignController(ICampaignService campaignService, CampaignMapper campaignMapper,
-                              IInviteService inviteService, InviteMapper inviteMapper) {
+    public CampaignController(ICampaignService campaignService,
+                              IInviteService inviteService) {
         this.campaignService = campaignService;
-        this.campaignMapper = campaignMapper;
         this.inviteService = inviteService;
-        this.inviteMapper = inviteMapper;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CampaignResponse createCampaign(@Valid @RequestBody CreateCampaignRequest createCampaignRequest) {
-        return campaignMapper.toCampaignResponse(campaignService.createCampaign(createCampaignRequest));
+        return CampaignMapper.toCampaignResponse(campaignService.createCampaign(createCampaignRequest));
     }
 
     @GetMapping("/{id}")
     public CampaignResponse getCampaign(@PathVariable int id) {
-        CampaignResponse campaign = campaignMapper.toCampaignResponse(campaignService.getCampaign(id));
+        CampaignResponse campaign = CampaignMapper.toCampaignResponse(campaignService.getCampaign(id));
         if (campaign != null) {
             campaign.setInvites(inviteService.getAllInvitesForCampaign(id).stream()
-                    .map(inviteMapper::toInviteResponse)
+                    .map(InviteMapper::toInviteResponse)
                     .toList());
         }
         return campaign;
@@ -55,13 +51,13 @@ public class CampaignController {
             return List.of();
         }
         return campaigns.stream()
-                .map(campaignMapper::toCampaignResponse)
+                .map(CampaignMapper::toCampaignResponse)
                 .toList();
     }
 
     @PutMapping("/{id}/participants/{userId}/role")
     public CampaignResponse updateParticipantRole(@PathVariable int id, @PathVariable int userId, @RequestParam String role) {
-        return campaignMapper.toCampaignResponse(
+        return CampaignMapper.toCampaignResponse(
                 campaignService.updateParticipantRole(id, userId, role));
     }
 
@@ -76,7 +72,7 @@ public class CampaignController {
         if (campaign == null) {
             throw new ForbiddenException("Only the owner of the campaign can update it.");
         }
-        return campaignMapper.toCampaignResponse(campaign);
+        return CampaignMapper.toCampaignResponse(campaign);
     }
 
     @DeleteMapping("/{id}")

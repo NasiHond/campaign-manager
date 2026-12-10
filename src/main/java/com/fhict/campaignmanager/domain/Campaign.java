@@ -1,14 +1,14 @@
 package com.fhict.campaignmanager.domain;
 
-import lombok.*;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
 import java.util.Map;
 import java.util.HashMap;
 
-
 @Getter
 @Setter
-@NoArgsConstructor
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode
 public class Campaign {

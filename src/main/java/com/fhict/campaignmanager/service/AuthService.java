@@ -21,7 +21,6 @@ public class AuthService implements IAuthService{
         this.jwtService = jwtService;
     }
 
-    @Override
     public String login(LoginRequest loginRequest) {
         User user = loginRequest.getIdentifier().contains("@")
                 ? userService.getUserByEmail(loginRequest.getIdentifier())
@@ -32,12 +31,10 @@ public class AuthService implements IAuthService{
         return null;
     }
 
-    @Override
     public String createToken(User user) {
         return jwtService.createToken(user.getUsername());
     }
 
-    @Override
     public boolean isAuthenticationValid(Authentication authentication) {
         if (authentication == null
                 || !authentication.isAuthenticated()

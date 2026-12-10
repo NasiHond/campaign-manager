@@ -9,13 +9,12 @@ import java.util.List;
 
 @Service
 public class NodeMapper {
-    private final CampaignMapper campaignMapper;
-
-    public NodeMapper(CampaignMapper campaignMapper) {
-        this.campaignMapper = campaignMapper;
+    private NodeMapper() {
+        /* This utility class should not be instantiated */
     }
 
-    public StorageNodeResponse toStorageNodeResponse(StorageNode storageNode) {
+
+    public static StorageNodeResponse toResponse(StorageNode storageNode) {
         if (storageNode == null) {
             return null;
         }
@@ -23,20 +22,20 @@ public class NodeMapper {
         return StorageNodeResponse.builder()
                 .id(storageNode.getId())
                 .name(storageNode.getName())
-                .parentNode(toStorageNodeResponse(storageNode.getParentNode()))
-                .campaign(campaignMapper.toCampaignResponse(storageNode.getCampaign()))
+                .parentNode(toResponse(storageNode.getParentNode()))
+                .campaign(CampaignMapper.toCampaignResponse(storageNode.getCampaign()))
                 .sortOrder(storageNode.getSortOrder())
                 .isFolder(storageNode.isFolder())
                 .build();
     }
 
-    public List<StorageNodeResponse> toStorageNodeResponse(List<StorageNode> storageNodes) {
+    public static List<StorageNodeResponse> toResponse(List<StorageNode> storageNodes) {
         if (storageNodes == null || storageNodes.isEmpty()) {
             return Collections.emptyList();
         }
 
         return storageNodes.stream()
-                .map(this::toStorageNodeResponse)
+                .map(NodeMapper::toResponse)
                 .toList();
     }
 }
