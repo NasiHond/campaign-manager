@@ -15,11 +15,9 @@ import org.springframework.http.HttpStatus;
 public class InviteController {
 
     private final IInviteService inviteService;
-    private final InviteMapper inviteMapper;
 
-    public InviteController(IInviteService inviteService, InviteMapper inviteMapper) {
+    public InviteController(IInviteService inviteService) {
         this.inviteService = inviteService;
-        this.inviteMapper = inviteMapper;
     }
 
     @PostMapping
@@ -32,7 +30,7 @@ public class InviteController {
     @GetMapping("/{id}")
     public InviteResponse getInvite(@PathVariable int id)
     {
-        return inviteMapper.toInviteResponse(inviteService.getInvite(id));
+        return InviteMapper.toInviteResponse(inviteService.getInvite(id));
     }
 
     @GetMapping
@@ -51,7 +49,7 @@ public class InviteController {
             return List.of();
         }
         return invites.stream()
-                .map(inviteMapper::toInviteResponse)
+                .map(InviteMapper::toInviteResponse)
                 .toList();
     }
 

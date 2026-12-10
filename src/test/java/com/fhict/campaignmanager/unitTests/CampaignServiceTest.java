@@ -4,6 +4,7 @@ import com.fhict.campaignmanager.domain.Campaign;
 import com.fhict.campaignmanager.domain.Role;
 import com.fhict.campaignmanager.domain.User;
 import com.fhict.campaignmanager.dto.CreateCampaignRequest;
+import com.fhict.campaignmanager.exception.ForbiddenException;
 import com.fhict.campaignmanager.mapper.DomainEntityMapper;
 import com.fhict.campaignmanager.persistence.entity.CampaignEntity;
 import com.fhict.campaignmanager.repository.CampaignRepository;
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,14 +34,13 @@ class CampaignServiceTest {
     @Mock private CampaignRepository campaignRepository;
     @Mock private IAuthService authService;
     @Mock private IUserService userService;
-    @Spy private DomainEntityMapper entityMapper = new DomainEntityMapper();
 
     private CampaignService campaignService;
 
     @BeforeEach
     void setUp() {
         campaignService = new CampaignService(
-                campaignRepository, authService, userService, entityMapper);
+                campaignRepository, authService, userService);
     }
 
     @AfterEach
@@ -123,7 +122,7 @@ class CampaignServiceTest {
         ArgumentCaptor<CampaignEntity> saved = ArgumentCaptor.forClass(CampaignEntity.class);
         verify(campaignRepository).save(saved.capture());
         assertEquals(Role.AUTHOR,
-                new DomainEntityMapper().toDomain(saved.getValue()).getParticipants().get(participant));
+                DomainEntityMapper.toDomain(saved.getValue()).getParticipants().get(participant));
     }
 
     @Test
@@ -189,7 +188,7 @@ class CampaignServiceTest {
 
         ArgumentCaptor<CampaignEntity> saved = ArgumentCaptor.forClass(CampaignEntity.class);
         verify(campaignRepository).save(saved.capture());
-        Campaign savedCampaign = new DomainEntityMapper().toDomain(saved.getValue());
+        Campaign savedCampaign = DomainEntityMapper.toDomain(saved.getValue());
         assertFalse(savedCampaign.getParticipants().containsKey(participant));
         assertEquals(Role.OWNER, savedCampaign.getParticipants().get(owner));
     }
@@ -262,7 +261,7 @@ class CampaignServiceTest {
         assertEquals("Updated description", result.getDescription());
         ArgumentCaptor<CampaignEntity> saved = ArgumentCaptor.forClass(CampaignEntity.class);
         verify(campaignRepository).save(saved.capture());
-        Campaign savedCampaign = new DomainEntityMapper().toDomain(saved.getValue());
+        Campaign savedCampaign = DomainEntityMapper.toDomain(saved.getValue());
         assertEquals("Updated", savedCampaign.getName());
         assertEquals("Updated description", savedCampaign.getDescription());
     }
@@ -291,11 +290,13 @@ class CampaignServiceTest {
         when(userService.getUserByUsername("participant")).thenReturn(participant);
         when(campaignRepository.findById(10)).thenReturn(Optional.of(entity(campaign)));
 
-        assertNull(campaignService.updateCampaign(10,
-                com.fhict.campaignmanager.dto.UpdateCampaignRequest.builder()
-                        .name("Updated")
-                        .description("Updated description")
-                        .build()));
+        var request = com.fhict.campaignmanager.dto.UpdateCampaignRequest.builder()
+                .name("Updated")
+                .description("Updated description")
+                .build();
+
+        assertThrows(ForbiddenException.class,
+                () -> campaignService.updateCampaign(10, request));
         verify(campaignRepository, never()).save(any());
     }
 
@@ -353,7 +354,7 @@ class CampaignServiceTest {
     }
 
     private CampaignEntity entity(Campaign campaign) {
-        return new DomainEntityMapper().toEntity(campaign);
+        return DomainEntityMapper.toEntity(campaign);
     }
 
     private void setAuthenticatedUser(String username) {

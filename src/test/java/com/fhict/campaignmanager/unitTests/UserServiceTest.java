@@ -36,7 +36,7 @@ class UserServiceTest {
     private UserService userService;
 
     private UserEntity entity(User user) {
-        return new DomainEntityMapper().toEntity(user);
+        return DomainEntityMapper.toEntity(user);
     }
 
     @BeforeEach

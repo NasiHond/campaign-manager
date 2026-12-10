@@ -28,19 +28,15 @@ public class CampaignService implements ICampaignService
     private final IAuthService authService;
     private final IUserService userService;
     private final CampaignAuthorizationService campaignAuthorizationService = new CampaignAuthorizationService();
-    private final DomainEntityMapper entityMapper;
 
     @Autowired
     public CampaignService(CampaignRepository campaignRepository, IAuthService authService,
-                           IUserService userService,
-                           DomainEntityMapper entityMapper) {
+                           IUserService userService) {
         this.campaignRepository = campaignRepository;
         this.authService = authService;
         this.userService = userService;
-        this.entityMapper = entityMapper;
     }
 
-    @Override
     public Campaign createCampaign(CreateCampaignRequest createCampaignRequest) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -59,23 +55,21 @@ public class CampaignService implements ICampaignService
                 .participants(participants)
                 .build();
 
-        return entityMapper.toDomain(campaignRepository.save(entityMapper.toEntity(campaign)));
+        return DomainEntityMapper.toDomain(campaignRepository.save(DomainEntityMapper.toEntity(campaign)));
     }
 
-    @Override
     public Campaign getCampaign(int id) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
             return null;
         }
-        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(id).orElse(null));
+        Campaign campaign = DomainEntityMapper.toDomain(campaignRepository.findById(id).orElse(null));
         if (campaign == null) {
             throw new ResourceNotFoundException("Campaign not found.");
         }
         return campaign;
     }
 
-    @Override
     public List<Campaign> getAllCampaignsFromUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -83,10 +77,9 @@ public class CampaignService implements ICampaignService
         }
         User user = userService.getUserByUsername(authentication.getName());
         return campaignRepository.findAllByParticipantEntities_User_Id(user.getId())
-                .stream().map(entityMapper::toDomain).toList();
+                .stream().map(DomainEntityMapper::toDomain).toList();
     }
 
-    @Override
     public Campaign updateParticipantRole(int campaignId, int userId, String role) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -94,7 +87,7 @@ public class CampaignService implements ICampaignService
         }
 
         User user = userService.getUserByUsername(authentication.getName());
-        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
+        Campaign campaign = DomainEntityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
         if (campaign == null) {
             throw new ResourceNotFoundException("Campaign not found.");
         }
@@ -102,14 +95,13 @@ public class CampaignService implements ICampaignService
             User participant = userService.getUserById(userId);
             if (participant != null && campaign.getParticipants().containsKey(participant)) {
                 campaign.getParticipants().put(participant, Role.valueOf(role));
-                return entityMapper.toDomain(campaignRepository.save(entityMapper.toEntity(campaign)));
+                return DomainEntityMapper.toDomain(campaignRepository.save(DomainEntityMapper.toEntity(campaign)));
             }
             throw new ResourceNotFoundException("User is not a participant of the campaign.");
         }
         throw new ForbiddenException("Only the owner of the campaign can update participant roles.");
     }
 
-    @Override
     public void removeParticipant(int campaignId, int userId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -117,7 +109,7 @@ public class CampaignService implements ICampaignService
         }
 
         User user = userService.getUserByUsername(authentication.getName());
-        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
+        Campaign campaign = DomainEntityMapper.toDomain(campaignRepository.findById(campaignId).orElse(null));
         if (campaign == null) {
             throw new ResourceNotFoundException("Campaign not found.");
         }
@@ -125,7 +117,7 @@ public class CampaignService implements ICampaignService
             User participant = userService.getUserById(userId);
             if (participant != null && campaign.getParticipants().containsKey(participant)) {
                 campaign.getParticipants().remove(participant);
-                campaignRepository.save(entityMapper.toEntity(campaign));
+                campaignRepository.save(DomainEntityMapper.toEntity(campaign));
                 return;
             }
             throw new ResourceNotFoundException("User is not a participant of the campaign.");
@@ -133,7 +125,6 @@ public class CampaignService implements ICampaignService
         throw new ForbiddenException("Only the owner of the campaign can remove participants.");
     }
 
-    @Override
     public Campaign updateCampaign(int id, UpdateCampaignRequest updateRequest) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -141,19 +132,18 @@ public class CampaignService implements ICampaignService
         }
 
         User user = userService.getUserByUsername(authentication.getName());
-        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(id).orElse(null));
+        Campaign campaign = DomainEntityMapper.toDomain(campaignRepository.findById(id).orElse(null));
         if (campaign == null) {
             throw new ResourceNotFoundException("Campaign not found.");
         }
         if (campaignAuthorizationService.isOwner(campaign, user)) {
             campaign.setName(updateRequest.getName());
             campaign.setDescription(updateRequest.getDescription());
-            return entityMapper.toDomain(campaignRepository.save(entityMapper.toEntity(campaign)));
+            return DomainEntityMapper.toDomain(campaignRepository.save(DomainEntityMapper.toEntity(campaign)));
         }
-        return null;
+        throw new ForbiddenException("Only the owner of the campaign can update it.");
     }
 
-    @Override
     public void deleteCampaign(int id) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authService.isAuthenticationValid(authentication)) {
@@ -161,7 +151,7 @@ public class CampaignService implements ICampaignService
         }
 
         User user = userService.getUserByUsername(authentication.getName());
-        Campaign campaign = entityMapper.toDomain(campaignRepository.findById(id).orElse(null));
+        Campaign campaign = DomainEntityMapper.toDomain(campaignRepository.findById(id).orElse(null));
         if (campaign == null) {
             throw new ResourceNotFoundException("Campaign not found.");
         }
